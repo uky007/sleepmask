@@ -102,6 +102,219 @@ unsafe extern "system" {
     fn NtContinue(ctx: *const CONTEXT, test_alert: i32) -> i32;
 }
 
+// EICAR文字列をXORで難読化（キー: 0x42）
+// 実行時にXORで復号化される
+const EICAR_XOR_KEY: u8 = 0x42;
+const EICAR_OBFUSCATED: &[u8] = &[
+    0x1A, 0x77, 0x0D, 0x63, 0x12, 0x67, 0x02, 0x03, 0x12, 0x19, 0x76, 0x1E, 0x12, 0x18, 0x1A, 0x77,
+    0x76, 0x6A, 0x12, 0x1C, 0x6B, 0x75, 0x01, 0x01, 0x6B, 0x75, 0x3F, 0x66, 0x07, 0x0B, 0x01, 0x03,
+    0x10, 0x6F, 0x11, 0x16, 0x03, 0x0C, 0x00, 0x03, 0x10, 0x06, 0x6F, 0x03, 0x0C, 0x16, 0x09, 0x14,
+    0x0B, 0x10, 0x17, 0x11, 0x6F, 0x16, 0x07, 0x11, 0x16, 0x6F, 0x04, 0x0B, 0x0E, 0x07, 0x63, 0x66,
+    0x0A, 0x69, 0x0A, 0x68
+];
+
+// XOR復号化関数
+fn decrypt_eicar() -> Vec<u8> {
+    EICAR_OBFUSCATED.iter()
+        .map(|&byte| byte ^ EICAR_XOR_KEY)
+        .collect()
+}
+
+unsafe fn test_eicar_with_sleep_mask_infinite() -> Result<(), Box<dyn std::error::Error>> {
+    println!("[*] Running EICAR Sleep Mask Test (INFINITE LOOP MODE)");
+    println!("[*] WARNING: This test contains XOR-obfuscated EICAR string for AV detection testing");
+    println!("[*] Purpose: Verify Sleep Mask effectiveness against memory scanning");
+    println!("[*] Mode: 4-minute intervals for detailed analysis");
+    
+    // Phase 0: XOR復号化でEICAR文字列を復元
+    println!("\n=== PHASE 0: XOR DEOBFUSCATION ===");
+    println!("[DEBUG] Decrypting XOR-obfuscated EICAR string...");
+    let mut eicar_heap = decrypt_eicar();
+    let eicar_size = eicar_heap.len();
+    
+    println!("[DEBUG] XOR key: 0x{:02x}", EICAR_XOR_KEY);
+    println!("[DEBUG] EICAR string loaded in heap memory");
+    println!("[DEBUG] EICAR length: {} bytes", eicar_size);
+    println!("[DEBUG] Heap address: 0x{:x}", eicar_heap.as_ptr() as usize);
+    println!("[DEBUG] Obfuscated bytes: {:02x} {:02x} {:02x} {:02x} (static)", 
+             EICAR_OBFUSCATED[0], EICAR_OBFUSCATED[1], EICAR_OBFUSCATED[2], EICAR_OBFUSCATED[3]);
+    println!("[DEBUG] Deobfuscated bytes: {:02x} {:02x} {:02x} {:02x} (runtime)", 
+             eicar_heap[0], eicar_heap[1], eicar_heap[2], eicar_heap[3]);
+    
+    // 追加のメモリ領域を確保（プロセス全体のメモリ使用量を増やす）
+    let heap_memory = VirtualAlloc(
+        None,
+        8192, // 8KB
+        MEM_COMMIT,
+        PAGE_READWRITE,
+    );
+    
+    if heap_memory.is_null() {
+        return Err("Failed to allocate heap memory for EICAR test".into());
+    }
+    
+    println!("[DEBUG] Additional heap memory allocated at: 0x{:x}", heap_memory as usize);
+    
+    // EICAR文字列をメモリ領域にコピー（ヒープとは別の領域）
+    let test_data = std::slice::from_raw_parts_mut(heap_memory as *mut u8, 8192);
+    test_data[..eicar_size].copy_from_slice(&eicar_heap);
+    
+    // ヒープのEICAR文字列の状態を確認（文字列表示なし）
+    println!("[DEBUG] EICAR payload copied to allocated memory");
+    println!("[DEBUG] Heap data validation: {} bytes copied", eicar_size);
+    
+    // 暗号化用のキーを準備
+    let mut key_buf: [u8; 16] = [0xDE, 0xAD, 0xBE, 0xEF, 0xCA, 0xFE, 0xBA, 0xBE, 
+                                 0xFE, 0xED, 0xFA, 0xCE, 0xDE, 0xAD, 0xC0, 0xDE];
+    let mut key = USTRING {
+        Length: key_buf.len() as u32,
+        MaximumLength: key_buf.len() as u32,
+        Buffer: key_buf.as_mut_ptr(),
+    };
+
+    // ヒープのEICARも暗号化用
+    let mut heap_img = USTRING {
+        Length: eicar_size as u32,
+        MaximumLength: eicar_size as u32,
+        Buffer: eicar_heap.as_mut_ptr(),
+    };
+    
+    // メモリ領域のEICAR
+    let mut memory_img = USTRING {
+        Length: eicar_size as u32,
+        MaximumLength: eicar_size as u32,
+        Buffer: heap_memory as *mut u8,
+    };
+
+    println!("\n[INFO] ============================================");
+    println!("[INFO]  STARTING INFINITE LOOP TEST");
+    println!("[INFO]  4-minute intervals for detailed analysis");
+    println!("[INFO]  Press Ctrl+C to stop");
+    println!("[INFO] ============================================");
+    
+    let mut cycle = 1;
+    
+    loop {
+        println!("\n=== CYCLE {} ===", cycle);
+        let cycle_start = std::time::Instant::now();
+        
+        // Phase 1: プレーンなEICAR文字列がメモリに存在
+        println!("\n--- PHASE 1: PLAIN EICAR IN MEMORY (4 minutes) ---");
+        println!("[WARNING] EICAR string is now VISIBLE in memory!");
+        println!("[INFO] Memory scanner would detect this as malware");
+        println!("[INFO] Current time: {:?}", std::time::SystemTime::now());
+        println!("[DEBUG] Heap payload: {} bytes at 0x{:x}", eicar_size, eicar_heap.as_ptr() as usize);
+        println!("[DEBUG] Memory payload: {} bytes at 0x{:x}", eicar_size, heap_memory as usize);
+        
+        // 4分間プレーンな状態で待機
+        println!("[DEBUG] Waiting 4 minutes with PLAIN EICAR visible...");
+        Sleep(240000); // 4分 = 240,000ms
+        
+        // Phase 2: EICAR文字列を暗号化（マスキング開始）
+        println!("\n--- PHASE 2: MASKING EICAR STRINGS ---");
+        
+        // ヒープ領域のEICAR暗号化
+        println!("[DEBUG] Encrypting EICAR in heap...");
+        let heap_encrypt_result = SystemFunction032(&mut heap_img, &mut key);
+        if heap_encrypt_result != 0 {
+            VirtualFree(heap_memory, 0, MEM_RELEASE);
+            return Err("Failed to encrypt EICAR in heap".into());
+        }
+        
+        // メモリ領域のEICAR暗号化
+        println!("[DEBUG] Encrypting EICAR in allocated memory...");
+        let memory_encrypt_result = SystemFunction032(&mut memory_img, &mut key);
+        if memory_encrypt_result != 0 {
+            VirtualFree(heap_memory, 0, MEM_RELEASE);
+            return Err("Failed to encrypt EICAR in memory".into());
+        }
+        
+        println!("[DEBUG] Both EICAR strings encrypted successfully");
+        println!("[DEBUG] Heap encrypted bytes: {:02x} {:02x} {:02x} {:02x}", 
+                 eicar_heap[0], eicar_heap[1], eicar_heap[2], eicar_heap[3]);
+        println!("[DEBUG] Memory encrypted bytes: {:02x} {:02x} {:02x} {:02x}", 
+                 test_data[0], test_data[1], test_data[2], test_data[3]);
+
+        // メモリ保護を変更（NoAccess）
+        let mut old_protect = PAGE_PROTECTION_FLAGS(0);
+        let vp_result = VirtualProtect(
+            heap_memory,
+            8192,
+            PAGE_NOACCESS,
+            &mut old_protect,
+        );
+        
+        if vp_result.is_err() {
+            VirtualFree(heap_memory, 0, MEM_RELEASE);
+            return Err("Failed to set memory protection".into());
+        }
+        
+        println!("[DEBUG] Memory protection set to NoAccess");
+        println!("[INFO] EICAR strings are now MASKED and PROTECTED");
+
+        // Phase 3: Sleep中のマスキング状態（4分間）
+        println!("\n--- PHASE 3: SLEEP WITH MASKED EICAR (4 minutes) ---");
+        println!("[INFO] Entering sleep state - Memory scanner should NOT detect EICAR");
+        println!("[INFO] Current time: {:?}", std::time::SystemTime::now());
+        
+        // 4分間マスキング状態で待機
+        println!("[DEBUG] Sleeping for 4 minutes with MASKED EICAR...");
+        Sleep(240000); // 4分 = 240,000ms
+        
+        // Phase 4: アンマスキング（復号化）
+        println!("\n--- PHASE 4: UNMASKING EICAR STRINGS ---");
+        
+        // メモリ保護を復元
+        let vp_result = VirtualProtect(
+            heap_memory,
+            8192,
+            PAGE_READWRITE,
+            &mut old_protect,
+        );
+        
+        if vp_result.is_err() {
+            VirtualFree(heap_memory, 0, MEM_RELEASE);
+            return Err("Failed to restore memory protection".into());
+        }
+        
+        println!("[DEBUG] Memory protection restored to ReadWrite");
+
+        // ヒープ領域のEICAR復号化
+        println!("[DEBUG] Decrypting EICAR in heap...");
+        let heap_decrypt_result = SystemFunction032(&mut heap_img, &mut key);
+        if heap_decrypt_result != 0 {
+            VirtualFree(heap_memory, 0, MEM_RELEASE);
+            return Err("Failed to decrypt EICAR in heap".into());
+        }
+        
+        // メモリ領域のEICAR復号化
+        println!("[DEBUG] Decrypting EICAR in allocated memory...");
+        let memory_decrypt_result = SystemFunction032(&mut memory_img, &mut key);
+        if memory_decrypt_result != 0 {
+            VirtualFree(heap_memory, 0, MEM_RELEASE);
+            return Err("Failed to decrypt EICAR in memory".into());
+        }
+        
+        // Phase 5: 復号化された状態での検証
+        println!("\n--- PHASE 5: VERIFICATION OF UNMASKED EICAR ---");
+        
+        // 文字列表示せずにバイト単位での検証のみ
+        println!("[DEBUG] Restored payload (heap): {} bytes, first 4 bytes: {:02x} {:02x} {:02x} {:02x}", 
+                 eicar_size, eicar_heap[0], eicar_heap[1], eicar_heap[2], eicar_heap[3]);
+        println!("[DEBUG] Restored payload (memory): {} bytes, first 4 bytes: {:02x} {:02x} {:02x} {:02x}", 
+                 eicar_size, test_data[0], test_data[1], test_data[2], test_data[3]);
+        
+        println!("[WARNING] EICAR payloads are now VISIBLE again!");
+        println!("[INFO] Memory scanner would detect this as malware");
+        
+        let cycle_elapsed = cycle_start.elapsed();
+        println!("\n--- CYCLE {} COMPLETED in {:?} ---", cycle, cycle_elapsed);
+        println!("[INFO] Next cycle will start immediately...");
+        
+        cycle += 1;
+    }
+}
+
 unsafe fn ekko_obf(sleep_time: u32) -> Result<(), Box<dyn std::error::Error>> {
     println!("[*] Running ekko_obf (Safe version - Simplified for debugging)");
     
@@ -326,27 +539,63 @@ unsafe fn ekko_direct(sleep_time: u32) -> Result<(), Box<dyn std::error::Error>>
 }
 
 fn main() {
-    println!("[*] Ekko Sleep Obfuscation");
-    println!("[*] Testing Sleep Mask technique...");
+    println!("===========================================");
+    println!("  Sleep Mask PoC with EICAR Detection Test");
+    println!("===========================================");
+    println!("");
+    println!("[*] Purpose: Demonstrate Sleep Mask effectiveness against EDR memory scanning");
+    println!("[*] Test includes: XOR-obfuscated EICAR string for AV detection verification");
+    println!("[*] XOR Key: 0x{:02x} (Static analysis evasion)", EICAR_XOR_KEY);
+    println!("");
+    println!("Test Phases:");
+    println!("  0. XOR deobfuscation (runtime)");
+    println!("  1. Basic Sleep Mask functionality");
+    println!("  2. EICAR string masking/unmasking");
+    println!("  3. Memory scanner evasion verification");
+    println!("");
 
     unsafe {
-        // Sleep Maskのテスト実行
-        println!("[*] Starting Sleep Mask (Direct method)");
-        match ekko_direct(2000) {  // 5秒から2秒に短縮
-            Ok(_) => println!("[+] Sleep Mask completed successfully"),
-            Err(e) => println!("[-] Sleep Mask failed: {}", e),
+        // Phase 1: Basic Sleep Mask Tests
+        println!("=== PHASE 1: BASIC SLEEP MASK TESTS ===");
+        
+        println!("[*] Testing Sleep Mask (Direct method)");
+        match ekko_direct(1500) {
+            Ok(_) => println!("[+] Direct Sleep Mask: SUCCESS"),
+            Err(e) => println!("[-] Direct Sleep Mask: FAILED - {}", e),
         }
 
-        // Sleep Maskのテスト実行（Timer-based method）
-        println!("[*] Starting Sleep Mask (Timer-based method)");
-        match ekko_obf(2000) {  // 5秒から2秒に短縮
-            Ok(_) => println!("[+] Timer-based Sleep Mask completed successfully"),
-            Err(e) => println!("[-] Timer-based Sleep Mask failed: {}", e),
+        println!("[*] Testing Sleep Mask (Timer-based method)");
+        match ekko_obf(1500) {
+            Ok(_) => println!("[+] Timer-based Sleep Mask: SUCCESS"),
+            Err(e) => println!("[-] Timer-based Sleep Mask: FAILED - {}", e),
         }
         
-        println!("[*] Sleep Mask PoC completed");
-        println!("Press Enter to exit...");
-        let mut input = String::new();
-        let _ = std::io::stdin().read_line(&mut input);
+        // Phase 2: EICAR Test (Main Event)
+        println!("\n=== PHASE 2: EICAR MEMORY SCANNER EVASION TEST ===");
+        println!("[WARNING] The following test contains XOR-obfuscated EICAR test string");
+        println!("[INFO] EICAR is deobfuscated at runtime using XOR key 0x{:02x}", EICAR_XOR_KEY);
+        println!("[INFO] This is used to verify EDR/AV memory scanning evasion");
+        println!("[INFO] EICAR will be masked during sleep, unmasked during execution");
+        println!("[INFO] Running in INFINITE LOOP mode with 4-minute intervals");
+        println!("");
+        
+        match test_eicar_with_sleep_mask_infinite() {
+            Ok(_) => {
+                println!("[+] EICAR Sleep Mask Test: SUCCESS");
+                println!("[+] Memory scanner evasion: EFFECTIVE");
+            },
+            Err(e) => {
+                println!("[-] EICAR Sleep Mask Test: FAILED - {}", e);
+                println!("[-] Memory scanner evasion: INEFFECTIVE");
+            }
+        }
+        
+        println!("\n=== TEST RUNNING INFINITELY ===");
+        println!("[INFO] The test will run continuously with 4-minute intervals");
+        println!("[INFO] Each cycle alternates between:");
+        println!("  - 4 minutes with PLAIN EICAR (detectable)");
+        println!("  - 4 minutes with MASKED EICAR (undetectable)");
+        println!("[INFO] Press Ctrl+C to stop the test");
+        println!("");
     }
 }
