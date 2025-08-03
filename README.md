@@ -69,14 +69,14 @@ These screenshots show the stark difference between the visible and masked state
 
 ```bash
 # Clone the repository
-git clone <repository-url>
+git clone https://github.com/uky007/sleepmask.git
 cd sleepmask
 
 # Build the project
-cargo build --release
+cargo build --release --target x86_64-pc-windows-gnu
 
 # Run the executable
-cargo run --release
+cargo run --release --target x86_64-pc-windows-gnu
 ```
 
 ## Usage
