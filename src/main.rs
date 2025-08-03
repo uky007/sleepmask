@@ -1,4 +1,4 @@
-// #![windows_subsystem = "windows"]  // デバッグのために一時的にコメントアウト
+// #![windows_subsystem = "windows"]  // Temporarily commented out for debugging
 
 use std::ffi::c_void;
 use windows::Win32::Foundation::*;
@@ -72,7 +72,7 @@ pub struct IMAGE_OPTIONAL_HEADER64 {
     pub MinorSubsystemVersion: u16,
     pub Win32VersionValue: u32,
     pub SizeOfImage: u32,
-    // ... 必要なら他のフィールドも追加 ...
+    // ... Add other fields if needed ...
 }
 
 #[repr(C)]
@@ -102,8 +102,8 @@ unsafe extern "system" {
     fn NtContinue(ctx: *const CONTEXT, test_alert: i32) -> i32;
 }
 
-// EICAR文字列をXORで難読化（キー: 0x42）
-// 実行時にXORで復号化される
+// EICAR string XOR obfuscated (Key: 0x42)
+// Deobfuscated at runtime using XOR
 const EICAR_XOR_KEY: u8 = 0x42;
 const EICAR_OBFUSCATED: &[u8] = &[
     0x1A, 0x77, 0x0D, 0x63, 0x12, 0x67, 0x02, 0x03, 0x12, 0x19, 0x76, 0x1E, 0x12, 0x18, 0x1A, 0x77,
@@ -113,7 +113,7 @@ const EICAR_OBFUSCATED: &[u8] = &[
     0x0A, 0x69, 0x0A, 0x68
 ];
 
-// XOR復号化関数
+// XOR deobfuscation function
 fn decrypt_eicar() -> Vec<u8> {
     EICAR_OBFUSCATED.iter()
         .map(|&byte| byte ^ EICAR_XOR_KEY)
@@ -126,7 +126,7 @@ unsafe fn test_eicar_with_sleep_mask_infinite() -> Result<(), Box<dyn std::error
     println!("[*] Purpose: Verify Sleep Mask effectiveness against memory scanning");
     println!("[*] Mode: 4-minute intervals for detailed analysis");
     
-    // Phase 0: XOR復号化でEICAR文字列を復元
+    // Phase 0: Restore EICAR string using XOR deobfuscation
     println!("\n=== PHASE 0: XOR DEOBFUSCATION ===");
     println!("[DEBUG] Decrypting XOR-obfuscated EICAR string...");
     let mut eicar_heap = decrypt_eicar();
@@ -141,7 +141,7 @@ unsafe fn test_eicar_with_sleep_mask_infinite() -> Result<(), Box<dyn std::error
     println!("[DEBUG] Deobfuscated bytes: {:02x} {:02x} {:02x} {:02x} (runtime)", 
              eicar_heap[0], eicar_heap[1], eicar_heap[2], eicar_heap[3]);
     
-    // 追加のメモリ領域を確保（プロセス全体のメモリ使用量を増やす）
+    // Allocate additional memory area (increase overall process memory usage)
     let heap_memory = VirtualAlloc(
         None,
         8192, // 8KB
@@ -155,15 +155,15 @@ unsafe fn test_eicar_with_sleep_mask_infinite() -> Result<(), Box<dyn std::error
     
     println!("[DEBUG] Additional heap memory allocated at: 0x{:x}", heap_memory as usize);
     
-    // EICAR文字列をメモリ領域にコピー（ヒープとは別の領域）
+    // Copy EICAR string to memory area (separate from heap)
     let test_data = std::slice::from_raw_parts_mut(heap_memory as *mut u8, 8192);
     test_data[..eicar_size].copy_from_slice(&eicar_heap);
     
-    // ヒープのEICAR文字列の状態を確認（文字列表示なし）
+    // Verify heap EICAR string status (no string display)
     println!("[DEBUG] EICAR payload copied to allocated memory");
     println!("[DEBUG] Heap data validation: {} bytes copied", eicar_size);
     
-    // 暗号化用のキーを準備
+    // Prepare encryption key
     let mut key_buf: [u8; 16] = [0xDE, 0xAD, 0xBE, 0xEF, 0xCA, 0xFE, 0xBA, 0xBE, 
                                  0xFE, 0xED, 0xFA, 0xCE, 0xDE, 0xAD, 0xC0, 0xDE];
     let mut key = USTRING {
@@ -172,14 +172,14 @@ unsafe fn test_eicar_with_sleep_mask_infinite() -> Result<(), Box<dyn std::error
         Buffer: key_buf.as_mut_ptr(),
     };
 
-    // ヒープのEICARも暗号化用
+    // EICAR for heap encryption
     let mut heap_img = USTRING {
         Length: eicar_size as u32,
         MaximumLength: eicar_size as u32,
         Buffer: eicar_heap.as_mut_ptr(),
     };
     
-    // メモリ領域のEICAR
+    // EICAR for memory area
     let mut memory_img = USTRING {
         Length: eicar_size as u32,
         MaximumLength: eicar_size as u32,
@@ -198,7 +198,7 @@ unsafe fn test_eicar_with_sleep_mask_infinite() -> Result<(), Box<dyn std::error
         println!("\n=== CYCLE {} ===", cycle);
         let cycle_start = std::time::Instant::now();
         
-        // Phase 1: プレーンなEICAR文字列がメモリに存在
+        // Phase 1: Plain EICAR strings exist in memory
         println!("\n--- PHASE 1: PLAIN EICAR IN MEMORY (4 minutes) ---");
         println!("[WARNING] EICAR string is now VISIBLE in memory!");
         println!("[INFO] Memory scanner would detect this as malware");
@@ -206,14 +206,14 @@ unsafe fn test_eicar_with_sleep_mask_infinite() -> Result<(), Box<dyn std::error
         println!("[DEBUG] Heap payload: {} bytes at 0x{:x}", eicar_size, eicar_heap.as_ptr() as usize);
         println!("[DEBUG] Memory payload: {} bytes at 0x{:x}", eicar_size, heap_memory as usize);
         
-        // 4分間プレーンな状態で待機
+        // Wait 4 minutes in plain state
         println!("[DEBUG] Waiting 4 minutes with PLAIN EICAR visible...");
-        Sleep(240000); // 4分 = 240,000ms
+        Sleep(240000); // 4 minutes = 240,000ms
         
-        // Phase 2: EICAR文字列を暗号化（マスキング開始）
+        // Phase 2: Encrypt EICAR strings (start masking)
         println!("\n--- PHASE 2: MASKING EICAR STRINGS ---");
         
-        // ヒープ領域のEICAR暗号化
+        // Encrypt EICAR in heap area
         println!("[DEBUG] Encrypting EICAR in heap...");
         let heap_encrypt_result = SystemFunction032(&mut heap_img, &mut key);
         if heap_encrypt_result != 0 {
@@ -221,7 +221,7 @@ unsafe fn test_eicar_with_sleep_mask_infinite() -> Result<(), Box<dyn std::error
             return Err("Failed to encrypt EICAR in heap".into());
         }
         
-        // メモリ領域のEICAR暗号化
+        // Encrypt EICAR in memory area
         println!("[DEBUG] Encrypting EICAR in allocated memory...");
         let memory_encrypt_result = SystemFunction032(&mut memory_img, &mut key);
         if memory_encrypt_result != 0 {
@@ -235,7 +235,7 @@ unsafe fn test_eicar_with_sleep_mask_infinite() -> Result<(), Box<dyn std::error
         println!("[DEBUG] Memory encrypted bytes: {:02x} {:02x} {:02x} {:02x}", 
                  test_data[0], test_data[1], test_data[2], test_data[3]);
 
-        // メモリ保護を変更（NoAccess）
+        // Change memory protection (NoAccess)
         let mut old_protect = PAGE_PROTECTION_FLAGS(0);
         let vp_result = VirtualProtect(
             heap_memory,
@@ -252,19 +252,19 @@ unsafe fn test_eicar_with_sleep_mask_infinite() -> Result<(), Box<dyn std::error
         println!("[DEBUG] Memory protection set to NoAccess");
         println!("[INFO] EICAR strings are now MASKED and PROTECTED");
 
-        // Phase 3: Sleep中のマスキング状態（4分間）
+        // Phase 3: Masking state during sleep (4 minutes)
         println!("\n--- PHASE 3: SLEEP WITH MASKED EICAR (4 minutes) ---");
         println!("[INFO] Entering sleep state - Memory scanner should NOT detect EICAR");
         println!("[INFO] Current time: {:?}", std::time::SystemTime::now());
         
-        // 4分間マスキング状態で待機
+        // Wait 4 minutes in masked state
         println!("[DEBUG] Sleeping for 4 minutes with MASKED EICAR...");
-        Sleep(240000); // 4分 = 240,000ms
+        Sleep(240000); // 4 minutes = 240,000ms
         
-        // Phase 4: アンマスキング（復号化）
+        // Phase 4: Unmasking (deobfuscation)
         println!("\n--- PHASE 4: UNMASKING EICAR STRINGS ---");
         
-        // メモリ保護を復元
+        // Restore memory protection
         let vp_result = VirtualProtect(
             heap_memory,
             8192,
@@ -279,7 +279,7 @@ unsafe fn test_eicar_with_sleep_mask_infinite() -> Result<(), Box<dyn std::error
         
         println!("[DEBUG] Memory protection restored to ReadWrite");
 
-        // ヒープ領域のEICAR復号化
+        // Decrypt EICAR in heap area
         println!("[DEBUG] Decrypting EICAR in heap...");
         let heap_decrypt_result = SystemFunction032(&mut heap_img, &mut key);
         if heap_decrypt_result != 0 {
@@ -287,7 +287,7 @@ unsafe fn test_eicar_with_sleep_mask_infinite() -> Result<(), Box<dyn std::error
             return Err("Failed to decrypt EICAR in heap".into());
         }
         
-        // メモリ領域のEICAR復号化
+        // Decrypt EICAR in memory area
         println!("[DEBUG] Decrypting EICAR in allocated memory...");
         let memory_decrypt_result = SystemFunction032(&mut memory_img, &mut key);
         if memory_decrypt_result != 0 {
@@ -295,10 +295,10 @@ unsafe fn test_eicar_with_sleep_mask_infinite() -> Result<(), Box<dyn std::error
             return Err("Failed to decrypt EICAR in memory".into());
         }
         
-        // Phase 5: 復号化された状態での検証
+        // Phase 5: Verification of decrypted state
         println!("\n--- PHASE 5: VERIFICATION OF UNMASKED EICAR ---");
         
-        // 文字列表示せずにバイト単位での検証のみ
+        // Verify byte-by-byte without displaying strings
         println!("[DEBUG] Restored payload (heap): {} bytes, first 4 bytes: {:02x} {:02x} {:02x} {:02x}", 
                  eicar_size, eicar_heap[0], eicar_heap[1], eicar_heap[2], eicar_heap[3]);
         println!("[DEBUG] Restored payload (memory): {} bytes, first 4 bytes: {:02x} {:02x} {:02x} {:02x}", 
@@ -318,7 +318,7 @@ unsafe fn test_eicar_with_sleep_mask_infinite() -> Result<(), Box<dyn std::error
 unsafe fn ekko_obf(sleep_time: u32) -> Result<(), Box<dyn std::error::Error>> {
     println!("[*] Running ekko_obf (Safe version - Simplified for debugging)");
     
-    // Timer Queueを使わずに、直接的なアプローチでテスト
+    // Test without Timer Queue, using direct approach
     let test_size = 4096;
     let test_memory = VirtualAlloc(
         None,
@@ -333,7 +333,7 @@ unsafe fn ekko_obf(sleep_time: u32) -> Result<(), Box<dyn std::error::Error>> {
     
     println!("[DEBUG] Test memory allocated at: 0x{:x}", test_memory as usize);
     
-    // テストデータで初期化
+    // Initialize with test data
     let test_data = std::slice::from_raw_parts_mut(test_memory as *mut u8, test_size);
     for (i, byte) in test_data.iter_mut().enumerate() {
         *byte = (i % 256) as u8;
@@ -353,7 +353,7 @@ unsafe fn ekko_obf(sleep_time: u32) -> Result<(), Box<dyn std::error::Error>> {
         Buffer: test_memory as *mut u8,
     };
 
-    // シンプルなテスト: 暗号化→Sleep→復号化
+    // Simple test: encrypt → Sleep → decrypt
     println!("[DEBUG] Direct encryption test");
     let encrypt_result = SystemFunction032(&mut img, &mut key);
     println!("[DEBUG] Encrypt result: {}", encrypt_result);
@@ -375,7 +375,7 @@ unsafe fn ekko_obf(sleep_time: u32) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    // メモリを解放
+    // Free memory
     let free_result = VirtualFree(test_memory, 0, MEM_RELEASE);
     if free_result.is_ok() {
         println!("[DEBUG] Test memory freed successfully");
@@ -390,8 +390,8 @@ unsafe fn ekko_obf(sleep_time: u32) -> Result<(), Box<dyn std::error::Error>> {
 unsafe fn ekko_direct(sleep_time: u32) -> Result<(), Box<dyn std::error::Error>> {
     println!("[*] Running ekko_direct (Safe version)");
 
-    // 安全なテスト用メモリを確保
-    let test_size = 4096; // 4KB のテストデータ
+    // Allocate safe test memory
+    let test_size = 4096; // 4KB test data
     let test_memory = VirtualAlloc(
         None,
         test_size,
@@ -427,7 +427,7 @@ unsafe fn ekko_direct(sleep_time: u32) -> Result<(), Box<dyn std::error::Error>>
         Buffer: test_memory as *mut u8,
     };
 
-    // 1. VirtualProtect (RW) - テストメモリを対象にする
+    // 1. VirtualProtect (RW) - Target test memory
     println!("[DEBUG] VirtualProtect RW (test memory)");
     let vp_result = VirtualProtect(
         test_memory,
@@ -461,7 +461,7 @@ unsafe fn ekko_direct(sleep_time: u32) -> Result<(), Box<dyn std::error::Error>>
     println!("[DEBUG] Test data encrypted. First few bytes: {:02x} {:02x} {:02x} {:02x}", 
              test_data[0], test_data[1], test_data[2], test_data[3]);
 
-    // 3. VirtualProtect (NoAccess) - テストメモリを隠す
+    // 3. VirtualProtect (NoAccess) - Hide test memory
     println!("[DEBUG] VirtualProtect NoAccess (test memory)");
     let vp_result = VirtualProtect(
         test_memory,
@@ -486,7 +486,7 @@ unsafe fn ekko_direct(sleep_time: u32) -> Result<(), Box<dyn std::error::Error>>
     Sleep(sleep_time);
     println!("[DEBUG] Sleep completed");
 
-    // 5. VirtualProtect (RW) - テストメモリを復元
+    // 5. VirtualProtect (RW) - Restore test memory
     println!("[DEBUG] VirtualProtect RW (restore test memory)");
     let vp_result = VirtualProtect(
         test_memory,
@@ -520,7 +520,7 @@ unsafe fn ekko_direct(sleep_time: u32) -> Result<(), Box<dyn std::error::Error>>
     println!("[DEBUG] Test data decrypted. First few bytes: {:02x} {:02x} {:02x} {:02x}", 
              test_data[0], test_data[1], test_data[2], test_data[3]);
 
-    // 7. メモリを解放
+    // 7. Free memory
     let free_result = VirtualFree(test_memory, 0, MEM_RELEASE);
     if free_result.is_ok() {
         println!("[DEBUG] Test memory freed successfully");
