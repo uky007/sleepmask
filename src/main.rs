@@ -3,11 +3,12 @@
 use std::ffi::c_void;
 use windows::Win32::Foundation::*;
 use windows::Win32::System::Threading::{
-    CreateEventA, CreateTimerQueue, CreateTimerQueueTimer, DeleteTimerQueue, WaitForSingleObject,
-    WT_EXECUTEINTIMERTHREAD, GetCurrentProcess, SetEvent, INFINITE, Sleep, HANDLE
+    CreateEventA, CreateTimerQueue, CreateTimerQueueTimer, DeleteTimerQueue,
+    WT_EXECUTEINTIMERTHREAD, SetEvent, Sleep
 };
+use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::Memory::{VirtualProtect, PAGE_READWRITE, PAGE_NOACCESS, PAGE_READONLY, VirtualAlloc, VirtualFree, MEM_COMMIT, MEM_RELEASE};
-use windows::Win32::System::Diagnostics::Debug::{CONTEXT, RtlCaptureContext};
+use windows::Win32::System::Diagnostics::Debug::CONTEXT;
 use windows::Win32::System::Memory::PAGE_PROTECTION_FLAGS;
 
 #[repr(C)]
@@ -220,7 +221,7 @@ struct SleepMaskContext {
 // Timer callback function for sleep mask
 unsafe extern "system" fn sleep_mask_timer_callback(
     lpParameter: *mut c_void,
-    TimerOrWaitFired: i32,
+    _TimerOrWaitFired: windows::Win32::Foundation::BOOLEAN,
 ) {
     if lpParameter.is_null() {
         return;
@@ -515,7 +516,7 @@ unsafe fn advanced_thread_sleep_mask() -> Result<(), Box<dyn std::error::Error>>
     // Ensure memory is decrypted before cleanup
     if context.is_encrypted {
         println!("[+] Performing final decryption...");
-        sleep_mask_timer_callback(context_ptr, 0);
+        sleep_mask_timer_callback(context_ptr, windows::Win32::Foundation::BOOLEAN(0));
     }
     
     // Delete timer queue (this also deletes all timers)
@@ -539,14 +540,6 @@ unsafe fn advanced_thread_sleep_mask() -> Result<(), Box<dyn std::error::Error>>
 }
 unsafe fn test_eicar_with_sleep_mask_infinite() -> Result<(), Box<dyn std::error::Error>> {
     println!("[*] Running EICAR Sleep Mask Test (INFINITE LOOP MODE)");
-    println!("[*] WARNING: This test contains XOR-obfuscated EICAR string for AV detection testing");
-    println!("[*] Purpose: Verify Sleep Mask effectiveness against memory scanning");
-    println!("[*] Mode: 4-minute intervals for detailed analysis");
-    
-    // Phase 0: Restore EICAR string using XOR deobfuscation
-    println!("\n=== PHASE 0: XOR DEOBFUSCATION ===");
-    println!("[DEBUG] Decrypting XOR-obfuscated EICAR string...");
-    let mut eicar_heap = decrypt_eicar();
     println!("[*] WARNING: This test contains XOR-obfuscated EICAR string for AV detection testing");
     println!("[*] Purpose: Verify Sleep Mask effectiveness against memory scanning");
     println!("[*] Mode: 4-minute intervals for detailed analysis");
